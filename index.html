@@ -25,12 +25,54 @@
       <nav class="top-nav" aria-label="Main sections">
         <a href="#drinkLogger">Log Drinks</a>
         <a href="#photoMemories">Memories</a>
+        <a href="#nightTimelineCard">Timeline</a>
         <a href="#groupsPanel">Groups</a>
+        <a href="#leaderboardCard">Leaderboard</a>
       </nav>
     </header>
 
     <main class="layout">
       <aside class="panel profile-panel" aria-label="Profile summary">
+        <section class="card profile-card">
+          <div class="section-head">
+            <h2>Your Profile</h2>
+            <p>Customize your NightStride identity.</p>
+          </div>
+
+          <div class="profile-head">
+            <div class="profile-avatar" id="profileAvatar" aria-hidden="true"></div>
+            <div>
+              <p class="profile-name" id="profileDisplayName"></p>
+              <p class="profile-bio" id="profileDisplayBio"></p>
+            </div>
+          </div>
+
+          <form id="profileForm" class="form-grid">
+            <label class="full-width">
+              Display name
+              <input
+                id="profileName"
+                type="text"
+                maxlength="40"
+                placeholder="Night explorer"
+                required
+              />
+            </label>
+            <label class="full-width">
+              Bio
+              <input
+                id="profileBio"
+                type="text"
+                maxlength="120"
+                placeholder="Making memories one weekend at a time."
+              />
+            </label>
+            <button class="btn btn-primary full-width" type="submit">
+              Update Profile
+            </button>
+          </form>
+        </section>
+
         <section class="card profile-card">
           <h2>Tonight at a Glance</h2>
           <p class="muted">
@@ -45,6 +87,7 @@
             <li>Choose a beverage and number of drinks.</li>
             <li>Upload photos to save your memories.</li>
             <li>Create groups and share your night feed.</li>
+            <li>React and comment to relive moments together.</li>
           </ul>
         </section>
       </aside>
@@ -127,6 +170,14 @@
           </form>
         </article>
 
+        <article class="card" id="nightTimelineCard">
+          <div class="section-head">
+            <h2>Night Timeline</h2>
+            <p>Route-style progression of your evening activities.</p>
+          </div>
+          <ol id="timelineList" class="timeline-list"></ol>
+        </article>
+
         <article class="card">
           <div class="section-head">
             <h2>Night Feed</h2>
@@ -171,6 +222,14 @@
           <div id="groupsList" class="groups-list"></div>
         </section>
 
+        <section class="card" id="leaderboardCard">
+          <div class="section-head">
+            <h2>Friend Leaderboard</h2>
+            <p>Most active night sharers this week.</p>
+          </div>
+          <ol id="leaderboardList" class="leaderboard-list"></ol>
+        </section>
+
         <section class="card">
           <div class="section-head">
             <h2>Memory Highlights</h2>
@@ -192,6 +251,36 @@
         </div>
         <p class="feed-body"></p>
         <img class="feed-photo" alt="" />
+
+        <div class="feed-actions">
+          <button class="reaction-btn" type="button" data-reaction="cheers">
+            <span aria-hidden="true">🍻</span>
+            <span class="reaction-text">Cheers</span>
+            <span class="reaction-count">0</span>
+          </button>
+          <button class="reaction-btn" type="button" data-reaction="fire">
+            <span aria-hidden="true">🔥</span>
+            <span class="reaction-text">Hype</span>
+            <span class="reaction-count">0</span>
+          </button>
+          <button class="reaction-btn" type="button" data-reaction="camera">
+            <span aria-hidden="true">📸</span>
+            <span class="reaction-text">Memory</span>
+            <span class="reaction-count">0</span>
+          </button>
+        </div>
+
+        <form class="comment-form">
+          <input
+            class="comment-input"
+            type="text"
+            maxlength="120"
+            placeholder="Add a comment..."
+            aria-label="Comment"
+          />
+          <button class="mini-btn" type="submit">Post</button>
+        </form>
+        <div class="comments-list"></div>
       </article>
     </template>
 

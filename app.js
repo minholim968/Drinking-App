@@ -1,5 +1,7 @@
 const STORAGE_KEY = "nightstride_state_v1";
 const MAX_PHOTOS = 40;
+const MAX_COMMENTS = 250;
+const REACTION_TYPES = ["cheers", "fire", "camera"];
 
 const DRINK_OPTIONS = [
   { value: "Beer", label: "Beer" },
@@ -28,7 +30,21 @@ const STARTER_GROUPS = [
   }
 ];
 
+const STARTER_FRIENDS = [
+  { name: "Avery", baseScore: 22, meta: "Photo queen" },
+  { name: "Jordan", baseScore: 19, meta: "Cocktail captain" },
+  { name: "Riley", baseScore: 17, meta: "Group organizer" },
+  { name: "Casey", baseScore: 14, meta: "Weekend regular" },
+  { name: "Morgan", baseScore: 12, meta: "Happy hour hero" }
+];
+
 const refs = {
+  profileForm: document.querySelector("#profileForm"),
+  profileName: document.querySelector("#profileName"),
+  profileBio: document.querySelector("#profileBio"),
+  profileAvatar: document.querySelector("#profileAvatar"),
+  profileDisplayName: document.querySelector("#profileDisplayName"),
+  profileDisplayBio: document.querySelector("#profileDisplayBio"),
   statsGrid: document.querySelector("#statsGrid"),
   drinkForm: document.querySelector("#drinkForm"),
   drinkType: document.querySelector("#drinkType"),
@@ -43,6 +59,8 @@ const refs = {
   groupName: document.querySelector("#groupName"),
   groupDescription: document.querySelector("#groupDescription"),
   groupsList: document.querySelector("#groupsList"),
+  leaderboardList: document.querySelector("#leaderboardList"),
+  timelineList: document.querySelector("#timelineList"),
   memoryStrip: document.querySelector("#memoryStrip"),
   activityFeed: document.querySelector("#activityFeed"),
   feedCardTemplate: document.querySelector("#feedCardTemplate")
@@ -60,10 +78,28 @@ function init() {
 }
 
 function bindEvents() {
+  refs.profileForm.addEventListener("submit", onProfileSubmit);
   refs.drinkForm.addEventListener("submit", onDrinkSubmit);
   refs.photoForm.addEventListener("submit", onPhotoSubmit);
   refs.groupForm.addEventListener("submit", onGroupSubmit);
   refs.groupsList.addEventListener("click", onGroupAction);
+  refs.activityFeed.addEventListener("click", onFeedAction);
+  refs.activityFeed.addEventListener("submit", onCommentSubmit);
+}
+
+function onProfileSubmit(event) {
+  event.preventDefault();
+
+  const name = refs.profileName.value.trim();
+  const bio = refs.profileBio.value.trim();
+
+  if (!name) {
+    return;
+  }
+
+  state.profile.name = name;
+  state.profile.bio = bio;
+  persistAndRender();
 }
 
 function onDrinkSubmit(event) {
@@ -166,7 +202,12 @@ function onGroupAction(event) {
     return;
   }
 
-  const groupId = target.getAttribute("data-set-active");
+  const button = target.closest("[data-set-active]");
+  if (!button) {
+    return;
+  }
+
+  const groupId = button.getAttribute("data-set-active");
   if (!groupId) {
     return;
   }
@@ -175,12 +216,91 @@ function onGroupAction(event) {
   persistAndRender();
 }
 
+function onFeedAction(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) {
+    return;
+  }
+
+  const button = target.closest(".reaction-btn");
+  if (!button) {
+    return;
+  }
+
+  const card = button.closest(".feed-card");
+  if (!card) {
+    return;
+  }
+
+  const entryKey = card.getAttribute("data-entry-key");
+  const reaction = button.getAttribute("data-reaction");
+  if (!entryKey || !reaction || !REACTION_TYPES.includes(reaction)) {
+    return;
+  }
+
+  toggleReaction(entryKey, reaction);
+  persistAndRender();
+}
+
+function onCommentSubmit(event) {
+  const target = event.target;
+  if (!(target instanceof HTMLFormElement)) {
+    return;
+  }
+  if (!target.classList.contains("comment-form")) {
+    return;
+  }
+
+  event.preventDefault();
+
+  const card = target.closest(".feed-card");
+  const input = target.querySelector(".comment-input");
+
+  if (!(input instanceof HTMLInputElement) || !card) {
+    return;
+  }
+
+  const entryKey = card.getAttribute("data-entry-key");
+  const text = input.value.trim();
+  if (!entryKey || !text) {
+    return;
+  }
+
+  state.comments.push({
+    id: uid("comment"),
+    entryKey,
+    author: state.profile.name,
+    text,
+    createdAt: new Date().toISOString()
+  });
+
+  if (state.comments.length > MAX_COMMENTS) {
+    state.comments = state.comments.slice(state.comments.length - MAX_COMMENTS);
+  }
+
+  persistAndRender();
+}
+
 function renderApp() {
+  renderProfileCard();
   renderGroupSelects();
   renderStats();
   renderGroups();
   renderMemories();
+  renderTimeline();
   renderFeed();
+  renderLeaderboard();
+}
+
+function renderProfileCard() {
+  const name = state.profile.name || "Night Explorer";
+  const bio = state.profile.bio || "Add a short bio to personalize your profile.";
+
+  refs.profileDisplayName.textContent = name;
+  refs.profileDisplayBio.textContent = bio;
+  refs.profileAvatar.textContent = getInitials(name);
+  refs.profileName.value = name;
+  refs.profileBio.value = state.profile.bio || "";
 }
 
 function renderDrinkOptions() {
@@ -221,13 +341,17 @@ function renderStats() {
   const topDrink = getTopDrink();
   const memories = state.photos.length;
   const groups = state.groups.length;
+  const streak = getActivityStreakDays();
+  const comments = state.comments.length;
 
   const stats = [
     { label: "Tonight", value: `${tonightDrinks} drinks` },
     { label: "All time", value: `${totalDrinks} drinks` },
     { label: "Top beverage", value: topDrink || "N/A" },
     { label: "Memories", value: `${memories} photos` },
-    { label: "Groups", value: `${groups} groups` }
+    { label: "Groups", value: `${groups} groups` },
+    { label: "Streak", value: `${streak} day${streak === 1 ? "" : "s"}` },
+    { label: "Comments", value: `${comments} total` }
   ];
 
   refs.statsGrid.innerHTML = stats
@@ -299,6 +423,37 @@ function renderMemories() {
     .join("");
 }
 
+function renderTimeline() {
+  const entries = getFeedEntries().sort(
+    (a, b) => new Date(a.createdAt) - new Date(b.createdAt)
+  );
+
+  if (entries.length === 0) {
+    refs.timelineList.innerHTML =
+      `<li class="timeline-empty">No route yet. Log a drink or add a memory to begin your night timeline.</li>`;
+    return;
+  }
+
+  let cumulativeDrinks = 0;
+  refs.timelineList.innerHTML = entries
+    .map((entry, index) => {
+      if (entry.kind === "drink") {
+        cumulativeDrinks += entry.count;
+      }
+
+      const shareMeta = entry.groupName ? ` • Shared to ${entry.groupName}` : "";
+      const detail = `${formatDateTime(entry.createdAt)}${shareMeta} • Total drinks: ${cumulativeDrinks}`;
+
+      return `
+        <li class="timeline-item">
+          <p class="timeline-title">Stop ${index + 1}: ${escapeHtml(entry.title)}</p>
+          <p class="timeline-meta">${escapeHtml(detail)}</p>
+        </li>
+      `;
+    })
+    .join("");
+}
+
 function renderFeed() {
   const entries = getFeedEntries();
   refs.activityFeed.innerHTML = "";
@@ -311,28 +466,108 @@ function renderFeed() {
 
   entries.forEach((entry) => {
     const card = refs.feedCardTemplate.content.cloneNode(true);
+    const article = card.querySelector(".feed-card");
     const title = card.querySelector(".feed-title");
     const meta = card.querySelector(".feed-meta");
     const badge = card.querySelector(".badge");
     const body = card.querySelector(".feed-body");
     const photo = card.querySelector(".feed-photo");
+    const commentForm = card.querySelector(".comment-form");
+    const commentsList = card.querySelector(".comments-list");
 
+    if (!article || !title || !meta || !badge || !body || !commentForm || !commentsList) {
+      return;
+    }
+
+    article.setAttribute("data-entry-key", entry.entryKey);
     title.textContent = entry.title;
-    meta.textContent = `${formatRelativeTime(entry.createdAt)} • ${formatDateTime(
+    meta.textContent = `${state.profile.name} • ${formatRelativeTime(
       entry.createdAt
-    )}`;
+    )} • ${formatDateTime(entry.createdAt)}`;
     badge.textContent = entry.groupName ? `Group: ${entry.groupName}` : "Personal";
     body.textContent = entry.body;
 
-    if (entry.photoUrl) {
+    if (entry.photoUrl && photo) {
       photo.src = entry.photoUrl;
       photo.alt = entry.photoAlt || "Memory photo";
-    } else {
+    } else if (photo) {
       photo.remove();
     }
 
+    hydrateReactionButtons(card, entry.entryKey);
+    hydrateCommentsList(commentsList, entry.entryKey);
+    commentForm.setAttribute("data-entry-key", entry.entryKey);
+
     refs.activityFeed.appendChild(card);
   });
+}
+
+function hydrateReactionButtons(card, entryKey) {
+  const buttons = card.querySelectorAll(".reaction-btn");
+
+  buttons.forEach((button) => {
+    const reaction = button.getAttribute("data-reaction");
+    if (!reaction) {
+      return;
+    }
+
+    const countNode = button.querySelector(".reaction-count");
+    if (countNode) {
+      countNode.textContent = String(getReactionCount(entryKey, reaction));
+    }
+
+    if (isReactionActive(entryKey, reaction)) {
+      button.classList.add("active");
+    }
+  });
+}
+
+function hydrateCommentsList(container, entryKey) {
+  const comments = getCommentsForEntry(entryKey);
+  if (comments.length === 0) {
+    container.innerHTML = "";
+    return;
+  }
+
+  container.innerHTML = comments
+    .slice(-4)
+    .reverse()
+    .map(
+      (comment) => `
+        <article class="comment-item">
+          <p class="comment-meta">${escapeHtml(comment.author)} • ${escapeHtml(
+            formatRelativeTime(comment.createdAt)
+          )}</p>
+          <p class="comment-body">${escapeHtml(comment.text)}</p>
+        </article>
+      `
+    )
+    .join("");
+}
+
+function renderLeaderboard() {
+  const leaderboard = getLeaderboardEntries();
+
+  if (leaderboard.length === 0) {
+    refs.leaderboardList.innerHTML =
+      `<li class="leaderboard-empty">Leaderboard will appear after activity.</li>`;
+    return;
+  }
+
+  refs.leaderboardList.innerHTML = leaderboard
+    .map((entry, index) => {
+      return `
+        <li class="leaderboard-item">
+          <span class="leaderboard-rank">${index + 1}</span>
+          <div>
+            <p class="leaderboard-name">${escapeHtml(entry.name)}</p>
+            <p class="leaderboard-meta">${escapeHtml(entry.meta)}</p>
+          </div>
+          <span class="leaderboard-score">${entry.score} pts</span>
+        </li>
+      `;
+    })
+    .join("");
 }
 
 function getFeedEntries() {
@@ -346,9 +581,11 @@ function getFeedEntries() {
 
     return {
       id: entry.id,
+      entryKey: `drink:${entry.id}`,
       kind: "drink",
       title,
       body,
+      count: entry.count,
       groupName,
       photoUrl: null,
       createdAt: entry.createdAt
@@ -360,9 +597,11 @@ function getFeedEntries() {
 
     return {
       id: entry.id,
+      entryKey: `photo:${entry.id}`,
       kind: "photo",
       title: "Photo memory",
       body: entry.caption || "Saved a photo from tonight.",
+      count: 0,
       groupName,
       photoUrl: entry.imageDataUrl,
       photoAlt: entry.caption || "Night memory",
@@ -402,6 +641,126 @@ function getGroupName(groupId) {
   return match ? match.name : "";
 }
 
+function getLeaderboardEntries() {
+  const you = {
+    name: state.profile.name,
+    score: getUserWeeklyScore(),
+    meta: `${state.drinks.length} logs • ${state.photos.length} photos • ${state.comments.length} comments`
+  };
+
+  const friends = STARTER_FRIENDS.map((friend, index) => {
+    const socialBoost = (state.groups.length + state.photos.length + index) % 6;
+    const score = friend.baseScore + socialBoost;
+
+    return {
+      name: friend.name,
+      score,
+      meta: friend.meta
+    };
+  });
+
+  return [you, ...friends]
+    .sort((a, b) => b.score - a.score)
+    .slice(0, 6);
+}
+
+function getUserWeeklyScore() {
+  const weekAgo = Date.now() - 7 * 24 * 60 * 60 * 1000;
+
+  const drinksScore = state.drinks
+    .filter((entry) => new Date(entry.createdAt).getTime() >= weekAgo)
+    .reduce((runningTotal, entry) => runningTotal + entry.count, 0);
+
+  const photosScore = state.photos.filter(
+    (entry) => new Date(entry.createdAt).getTime() >= weekAgo
+  ).length;
+
+  const commentsScore = state.comments.filter(
+    (entry) => new Date(entry.createdAt).getTime() >= weekAgo
+  ).length;
+
+  const reactionsScore = Object.values(state.reactionToggles).reduce(
+    (runningTotal, entry) =>
+      runningTotal +
+      Object.values(entry).filter((isActive) => isActive === true).length,
+    0
+  );
+
+  return drinksScore + photosScore * 2 + commentsScore + reactionsScore;
+}
+
+function getActivityStreakDays() {
+  const dayKeys = new Set(
+    [...state.drinks, ...state.photos].map((entry) => getDayKey(entry.createdAt))
+  );
+
+  if (dayKeys.size === 0) {
+    return 0;
+  }
+
+  let streak = 0;
+  const cursor = new Date();
+  cursor.setHours(0, 0, 0, 0);
+
+  while (true) {
+    const key = getDayKey(cursor.toISOString());
+    if (!dayKeys.has(key)) {
+      break;
+    }
+    streak += 1;
+    cursor.setDate(cursor.getDate() - 1);
+  }
+
+  return streak;
+}
+
+function getCommentsForEntry(entryKey) {
+  return state.comments
+    .filter((comment) => comment.entryKey === entryKey)
+    .sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+}
+
+function toggleReaction(entryKey, reaction) {
+  const toggles = state.reactionToggles[entryKey] || {};
+  const nextValue = !Boolean(toggles[reaction]);
+  toggles[reaction] = nextValue;
+
+  if (!nextValue) {
+    delete toggles[reaction];
+  }
+
+  if (Object.keys(toggles).length === 0) {
+    delete state.reactionToggles[entryKey];
+    return;
+  }
+
+  state.reactionToggles[entryKey] = toggles;
+}
+
+function getReactionCount(entryKey, reaction) {
+  const base = seededReactionCount(entryKey, reaction);
+  const mine = isReactionActive(entryKey, reaction) ? 1 : 0;
+  return base + mine;
+}
+
+function isReactionActive(entryKey, reaction) {
+  return Boolean(state.reactionToggles[entryKey]?.[reaction]);
+}
+
+function seededReactionCount(entryKey, reaction) {
+  const hash = stableHash(`${entryKey}:${reaction}`);
+  return hash % 4;
+}
+
+function stableHash(value) {
+  let hash = 0;
+  for (let index = 0; index < value.length; index += 1) {
+    hash = (hash << 5) - hash + value.charCodeAt(index);
+    hash |= 0;
+  }
+  return Math.abs(hash);
+}
+
 function seedStarterGroups() {
   if (state.groups.length > 0) {
     return;
@@ -410,6 +769,24 @@ function seedStarterGroups() {
   state.groups = [...STARTER_GROUPS];
   state.activeGroupId = STARTER_GROUPS[0].id;
   saveState(state);
+}
+
+function getInitials(name) {
+  const parts = name
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2);
+
+  return parts.map((part) => part[0].toUpperCase()).join("") || "NS";
+}
+
+function getDayKey(isoString) {
+  const date = new Date(isoString);
+  const year = date.getFullYear();
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
 }
 
 function isSameDay(isoA, isoB) {
@@ -480,6 +857,22 @@ function loadState() {
       drinks: Array.isArray(parsed.drinks) ? parsed.drinks : [],
       photos: Array.isArray(parsed.photos) ? parsed.photos : [],
       groups: Array.isArray(parsed.groups) ? parsed.groups : [],
+      comments: Array.isArray(parsed.comments) ? parsed.comments : [],
+      reactionToggles:
+        parsed.reactionToggles && typeof parsed.reactionToggles === "object"
+          ? parsed.reactionToggles
+          : {},
+      profile:
+        parsed.profile && typeof parsed.profile === "object"
+          ? {
+              name:
+                typeof parsed.profile.name === "string" && parsed.profile.name.trim()
+                  ? parsed.profile.name.trim()
+                  : "Night Explorer",
+              bio:
+                typeof parsed.profile.bio === "string" ? parsed.profile.bio.trim() : ""
+            }
+          : { name: "Night Explorer", bio: "" },
       activeGroupId:
         typeof parsed.activeGroupId === "string" ? parsed.activeGroupId : null
     };
@@ -493,6 +886,12 @@ function getDefaultState() {
     drinks: [],
     photos: [],
     groups: [],
+    comments: [],
+    reactionToggles: {},
+    profile: {
+      name: "Night Explorer",
+      bio: ""
+    },
     activeGroupId: null
   };
 }
