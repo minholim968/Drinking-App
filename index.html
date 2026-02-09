@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>NightStride | Social Drink Tracker</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand-wrap">
+        <div class="brand-icon" aria-hidden="true">NS</div>
+        <div>
+          <p class="eyebrow">Inspired by Strava</p>
+          <h1>NightStride</h1>
+        </div>
+      </div>
+
+      <nav class="top-nav" aria-label="Main sections">
+        <a href="#drinkLogger">Log Drinks</a>
+        <a href="#photoMemories">Memories</a>
+        <a href="#nightTimelineCard">Timeline</a>
+        <a href="#groupsPanel">Groups</a>
+        <a href="#leaderboardCard">Leaderboard</a>
+      </nav>
+    </header>
+
+    <main class="layout">
+      <aside class="panel profile-panel" aria-label="Profile summary">
+        <section class="card profile-card">
+          <div class="section-head">
+            <h2>Your Profile</h2>
+            <p>Customize your NightStride identity.</p>
+          </div>
+
+          <div class="profile-head">
+            <div class="profile-avatar" id="profileAvatar" aria-hidden="true"></div>
+            <div>
+              <p class="profile-name" id="profileDisplayName"></p>
+              <p class="profile-bio" id="profileDisplayBio"></p>
+            </div>
+          </div>
+
+          <form id="profileForm" class="form-grid">
+            <label class="full-width">
+              Display name
+              <input
+                id="profileName"
+                type="text"
+                maxlength="40"
+                placeholder="Night explorer"
+                required
+              />
+            </label>
+            <label class="full-width">
+              Bio
+              <input
+                id="profileBio"
+                type="text"
+                maxlength="120"
+                placeholder="Making memories one weekend at a time."
+              />
+            </label>
+            <button class="btn btn-primary full-width" type="submit">
+              Update Profile
+            </button>
+          </form>
+        </section>
+
+        <section class="card profile-card">
+          <h2>Tonight at a Glance</h2>
+          <p class="muted">
+            Track your pace, cherish moments, and share your night with friends.
+          </p>
+          <div class="stats-grid" id="statsGrid"></div>
+        </section>
+
+        <section class="card">
+          <h3>How this works</h3>
+          <ul class="checklist">
+            <li>Choose a beverage and number of drinks.</li>
+            <li>Upload photos to save your memories.</li>
+            <li>Create groups and share your night feed.</li>
+            <li>React and comment to relive moments together.</li>
+          </ul>
+        </section>
+      </aside>
+
+      <section class="feed-panel" aria-label="Activity feed">
+        <article class="card composer-card" id="drinkLogger">
+          <div class="section-head">
+            <h2>Log Drinks</h2>
+            <p>Track each round like an activity.</p>
+          </div>
+
+          <form id="drinkForm" class="form-grid">
+            <label>
+              Beverage type
+              <select id="drinkType" required></select>
+            </label>
+            <label>
+              Number of drinks
+              <input
+                id="drinkCount"
+                type="number"
+                min="1"
+                max="30"
+                value="1"
+                required
+              />
+            </label>
+            <label class="full-width">
+              Notes (optional)
+              <input
+                id="drinkNotes"
+                type="text"
+                maxlength="120"
+                placeholder="Great rooftop vibe tonight."
+              />
+            </label>
+            <label class="full-width">
+              Share with group
+              <select id="drinkGroupSelect"></select>
+            </label>
+            <button class="btn btn-primary full-width" type="submit">
+              Save Drink Activity
+            </button>
+          </form>
+        </article>
+
+        <article class="card composer-card" id="photoMemories">
+          <div class="section-head">
+            <h2>Photo Memories</h2>
+            <p>Capture moments from your night and keep them forever.</p>
+          </div>
+
+          <form id="photoForm" class="form-grid">
+            <label class="full-width">
+              Photo
+              <input
+                id="photoInput"
+                type="file"
+                accept="image/*"
+                capture="environment"
+                required
+              />
+            </label>
+            <label class="full-width">
+              Caption
+              <input
+                id="photoCaption"
+                type="text"
+                maxlength="140"
+                placeholder="Late-night laughs with the crew."
+              />
+            </label>
+            <label class="full-width">
+              Share with group
+              <select id="photoGroupSelect"></select>
+            </label>
+            <button class="btn btn-secondary full-width" type="submit">
+              Save Memory
+            </button>
+          </form>
+        </article>
+
+        <article class="card" id="nightTimelineCard">
+          <div class="section-head">
+            <h2>Night Timeline</h2>
+            <p>Route-style progression of your evening activities.</p>
+          </div>
+          <ol id="timelineList" class="timeline-list"></ol>
+        </article>
+
+        <article class="card">
+          <div class="section-head">
+            <h2>Night Feed</h2>
+            <p>Recent activities from your personal and group experiences.</p>
+          </div>
+          <div id="activityFeed" class="activity-feed"></div>
+        </article>
+      </section>
+
+      <aside class="panel social-panel" id="groupsPanel">
+        <section class="card">
+          <div class="section-head">
+            <h2>Groups</h2>
+            <p>Create a squad and share updates together.</p>
+          </div>
+
+          <form id="groupForm" class="form-grid">
+            <label class="full-width">
+              Group name
+              <input
+                id="groupName"
+                type="text"
+                maxlength="60"
+                placeholder="Friday Night Crew"
+                required
+              />
+            </label>
+            <label class="full-width">
+              Group description
+              <input
+                id="groupDescription"
+                type="text"
+                maxlength="120"
+                placeholder="Where we recap every weekend adventure."
+              />
+            </label>
+            <button class="btn btn-primary full-width" type="submit">
+              Create Group
+            </button>
+          </form>
+
+          <div id="groupsList" class="groups-list"></div>
+        </section>
+
+        <section class="card" id="leaderboardCard">
+          <div class="section-head">
+            <h2>Friend Leaderboard</h2>
+            <p>Most active night sharers this week.</p>
+          </div>
+          <ol id="leaderboardList" class="leaderboard-list"></ol>
+        </section>
+
+        <section class="card">
+          <div class="section-head">
+            <h2>Memory Highlights</h2>
+            <p>Most recent snapshots from your night.</p>
+          </div>
+          <div id="memoryStrip" class="memory-strip"></div>
+        </section>
+      </aside>
+    </main>
+
+    <template id="feedCardTemplate">
+      <article class="feed-card">
+        <div class="feed-header">
+          <div>
+            <p class="feed-title"></p>
+            <p class="feed-meta"></p>
+          </div>
+          <span class="badge"></span>
+        </div>
+        <p class="feed-body"></p>
+        <img class="feed-photo" alt="" />
+
+        <div class="feed-actions">
+          <button class="reaction-btn" type="button" data-reaction="cheers">
+            <span aria-hidden="true">🍻</span>
+            <span class="reaction-text">Cheers</span>
+            <span class="reaction-count">0</span>
+          </button>
+          <button class="reaction-btn" type="button" data-reaction="fire">
+            <span aria-hidden="true">🔥</span>
+            <span class="reaction-text">Hype</span>
+            <span class="reaction-count">0</span>
+          </button>
+          <button class="reaction-btn" type="button" data-reaction="camera">
+            <span aria-hidden="true">📸</span>
+            <span class="reaction-text">Memory</span>
+            <span class="reaction-count">0</span>
+          </button>
+        </div>
+
+        <form class="comment-form">
+          <input
+            class="comment-input"
+            type="text"
+            maxlength="120"
+            placeholder="Add a comment..."
+            aria-label="Comment"
+          />
+          <button class="mini-btn" type="submit">Post</button>
+        </form>
+        <div class="comments-list"></div>
+      </article>
+    </template>
+
+    <script src="app.js"></script>
+  </body>
+</html>
